@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Heart Signal · Aaditi</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;width:100%;overflow:hidden;background:#080508;color:#ffe9ed;font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace}body{background:radial-gradient(ellipse at 50% 46%,#240b17 0,#10070f 35%,#070508 76%)}canvas{display:block;position:absolute;inset:0;touch-action:none}button{font:inherit;color:#facbd6;background:#1d1018d9;border:1px solid #6d2c45;border-radius:6px;padding:11px 16px;cursor:pointer}button:hover,button:focus-visible{background:#58223b;outline:1px solid #f5adbd}button[aria-pressed=true]{color:#fff;background:#502039}.top{position:absolute;top:max(20px,env(safe-area-inset-top));left:0;right:0;pointer-events:none;display:flex;justify-content:space-between;align-items:center;padding:0 clamp(14px,5vw,50px);font-size:11px;letter-spacing:.16em;color:#a96c82;text-transform:uppercase}.top b{font-size:12px;color:#f5a8bd;letter-spacing:.19em}.indicator{display:inline-block;width:6px;height:6px;background:#ff779f;border-radius:50%;margin-right:8px;box-shadow:0 0 12px #ff5f9d}.bottom{position:absolute;bottom:max(20px,env(safe-area-inset-bottom));left:0;right:0;display:flex;flex-direction:column;align-items:center;gap:14px;pointer-events:none;padding:0 12px}.readout{display:flex;align-items:center;justify-content:space-between;gap:24px;width:min(620px,93vw);padding:12px 16px;border-top:1px solid #77334b55;border-bottom:1px solid #77334b55;background:#0e080db5;color:#a96c82;font-size:11px}.readout strong{color:#ffd3df;font-weight:400}.actions{pointer-events:auto;display:flex;gap:9px}.caption{font-size:12px;color:#a97688;text-align:center;line-height:1.5;max-width:360px}.toast{position:absolute;left:50%;bottom:140px;transform:translateX(-50%);background:#190b15e8;border:1px solid #9e416a80;padding:13px 20px;border-radius:10px;max-width:90vw;text-align:center;opacity:0;transition:opacity .2s;pointer-events:none}.toast.show{opacity:1}.toast strong{display:block;font:20px Georgia,serif;color:#ffe1eb}.toast small{color:#d092a9;display:block;margin-top:6px} @media(max-width:460px){.top{padding:0 15px;font-size:9px}.top b{font-size:10px}.readout{gap:10px;padding:9px 8px;font-size:9px}.bottom{gap:10px}.caption{font-size:10px}button{font-size:12px;padding:10px 13px}.toast{bottom:126px}}@media(max-height:540px){.top{top:8px}.bottom{bottom:8px;gap:6px}.caption{display:none}.readout{padding:7px 10px}.toast{bottom:98px}}
+.recipient{position:absolute;left:50%;transform:translateX(-50%);margin:0;top:-8px;color:#ffe1eb;font:italic clamp(25px,4vw,37px)/1 Georgia,serif;text-transform:none;letter-spacing:-.025em;text-shadow:0 0 20px #ff6e9d80;white-space:nowrap}
+.dedication{display:flex;min-height:44px;align-items:center;justify-content:center;font:italic clamp(16px,3.9vw,25px)/1.2 Georgia,serif;color:#ffdce8;text-shadow:0 0 16px #ff70a077;text-align:center}
+@media(max-width:460px){.recipient{font-size:24px;top:-4px}.top b{font-size:9px}.top span{font-size:8px}.dedication{min-height:40px}}@media(max-height:540px){.recipient{font-size:23px;top:-4px}.dedication{font-size:16px;min-height:26px}}
+</style>
+</head>
+<body>
+<canvas id="art" aria-label="A pulsing heart composed of tiny characters and multilingual messages."></canvas>
+<header class="top"><b>HEART SIGNAL</b><h1 class="recipient">Aaditi</h1><span><i class="indicator"></i><span id="phase">initializing</span></span></header>
+<div class="toast" id="toast" aria-live="polite"><strong></strong><small></small></div>
+<footer class="bottom">
+ <div class="readout"><span>LANGUAGES <strong id="langCount">30</strong></span><span>GLYPHS <strong id="glyphCount">0</strong></span><span>HEARTBEAT <strong>72 BPM</strong></span></div>
+ <div class="dedication">From your beloved husband- Ayush</div>
+ <div class="caption">A thousand tiny characters, one message. Tap a phrase to discover its language.</div>
+</footer>
+<script>
+'use strict';
+// Original generative artwork. Everything is drawn in Canvas; no image, font or audio downloads.
+const translations=[
+ ['English','I love you'],['Hindi','Main tumse pyaar karta hoon'],['French','Je t’aime'],['Spanish','Te amo'],['Italian','Ti amo'],['Portuguese','Eu te amo'],['German','Ich liebe dich'],['Dutch','Ik hou van jou'],['Swedish','Jag älskar dig'],['Norwegian','Jeg elsker deg'],['Danish','Jeg elsker dig'],['Finnish','Rakastan sinua'],['Icelandic','Ég elska þig'],['Polish','Kocham cię'],['Greek','S’agapo'],['Russian','Ya tebya lyublyu'],['Ukrainian','Ya tebe kokhayu'],['Turkish','Seni seviyorum'],['Romanian','Te iubesc'],['Hungarian','Szeretlek'],['Albanian','Të dua'],['Japanese','Aishiteru'],['Korean','Saranghae'],['Mandarin','Wǒ ài nǐ'],['Arabic','Ana uhibbuk'],['Persian','Dooset daram'],['Tagalog','Mahal kita'],['Swahili','Nakupenda'],['Indonesian','Aku cinta kamu'],['Bengali','Ami tomake bhalobashi']
+];
+const canvas=document.getElementById('art'),ctx=canvas.getContext('2d');
+const $=id=>document.getElementById(id), rand=Math.random, TAU=Math.PI*2, clamp=(a,min,max)=>Math.min(max,Math.max(min,a)), ease=t=>t*t*(3-2*t);
+const chars="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+*.:;<>/{}#";
+const BW=800,BH=740, cols=106, rows=75, cw=BW/cols,ch=BH/rows;
+const texture=document.createElement('canvas');texture.width=BW;texture.height=BH;const tc=texture.getContext('2d');
+const words=document.createElement('canvas');words.width=BW;words.height=BH;const wc=words.getContext('2d');
+const mask=document.createElement('canvas');mask.width=BW;mask.height=BH;const mc=mask.getContext('2d',{willReadFrequently:true});
+const shape=document.createElement('canvas');shape.width=BW;shape.height=BH;const sc=shape.getContext('2d',{willReadFrequently:true});
+let path=[];for(let i=0;i<=360;i++){let a=i/360*TAU;let x=16*Math.pow(Math.sin(a),3),y=13*Math.cos(a)-5*Math.cos(2*a)-2*Math.cos(3*a)-Math.cos(4*a);path.push([400+x*21.6,330-y*21.6])}
+sc.fillStyle='white';sc.beginPath();path.forEach(([x,y],i)=>i?sc.lineTo(x,y):sc.moveTo(x,y));sc.closePath();sc.fill();
+const sd=sc.getImageData(0,0,BW,BH).data;const inside=(x,y)=>{x=Math.round(x);y=Math.round(y);return x>=0&&x<BW&&y>=0&&y<BH&&sd[(y*BW+x)*4+3]>100};
+mc.fillStyle='white';mc.font='900 145px monospace';mc.textAlign='center';mc.textBaseline='middle';mc.fillText('I LOVE',400,292,398);mc.fillText('YOU',400,423,300);
+const md=mc.getImageData(0,0,BW,BH).data;const inText=(x,y)=>md[(Math.round(y)*BW+Math.round(x))*4+3]>100;
+const ink=['#60203b','#812749','#a83b60','#cd5076','#ff93b2','#fff0f3'];const cells=[];
+tc.font='10.5px monospace';tc.textBaseline='middle';tc.textAlign='center';
+let glyphTotal=0;
+for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
+ let x=(c+.5)*cw,y=(r+.5)*ch;if(!inside(x,y))continue;
+ let id=(r*cols+c),letter=chars[id%chars.length],isMessage=inText(x,y),edge=!inside(x+14,y)||!inside(x-14,y)||!inside(x,y+14)||!inside(x,y-14);
+ let shade=isMessage?5:edge?4:Math.min(3,Math.floor(rand()*4));
+ let glyph=isMessage?['@','#'][id%2]:letter;
+ tc.font=isMessage?'bold 12.5px monospace':'10.5px monospace';tc.fillStyle=ink[shade];tc.globalAlpha=isMessage?1:.65+rand()*.35;if(isMessage){tc.fillStyle='#fff0f32c';tc.fillRect(x-cw/2,y-ch/2,cw+.05,ch+.05);tc.fillStyle=ink[shade]}tc.fillText(glyph,x,y);
+ cells.push({x,y,glyph,shade,phase:rand()*TAU,sx:(rand()-.5)*BW*1.4,sy:(rand()-.5)*BH*1.4,delay:rand()*.54});glyphTotal++;
+}tc.globalAlpha=1;
+const phraseRows=[
+ [18,123,4], [79,115,26], [23,158,12], [75,161,9], [19,200,15], [79,198,22],
+ [12,246,4],[88,247,23],[12,303,20],[88,304,17],[15,358,8],[85,359,13],[20,416,19],[80,417,18],
+ [29,508,27],[71,509,28],[50,552,29],[50,592,6],[50,628,5]
+];
+const spots=[];
+function buildWords(offset=0){wc.clearRect(0,0,BW,BH);spots.length=0;
+ for(let [pc,y,i] of phraseRows){let item=translations[(i+offset)%translations.length],x=pc/100*BW;let size=y>510?20:19;
+ // Fit phrase into the local cross-section of the heart without covering the big central message.
+ let min=0,max=BW;while(min<BW&&!inside(min,y))min++;while(max>0&&!inside(max,y))max--;if(min>=max)continue;
+ wc.font='700 '+size+'px monospace';let w=wc.measureText(item[1]).width;
+ let zone=y>495?[min+8,max-8]:pc<50?[min+8,Math.min(max-8,pc<20?210:290)]:[Math.max(min+8,pc>80?590:510),max-8];
+ if(y<214)zone=pc<50?[min+8,392]:[408,max-8];else if(y<495)zone=pc<50?[min+7,Math.min(196,max-6)]:[Math.max(604,min+6),max-7];
+ if(zone[1]-zone[0]<52)continue;
+ if(w>zone[1]-zone[0]){size=Math.max(11,size*(zone[1]-zone[0])/w);wc.font='700 '+size+'px monospace';w=wc.measureText(item[1]).width}
+ x=clamp(x,zone[0]+w/2,zone[1]-w/2);if(x-w/2<min||x+w/2>max)continue;
+ wc.fillStyle='#110811e8';wc.fillRect(x-w/2-3,y-size*.56,w+6,size*1.12);
+ wc.fillStyle='#ffbad1';wc.textAlign='center';wc.textBaseline='middle';wc.fillText(item[1],x,y);
+ spots.push({x,y,w,h:size,lang:item[0],phrase:item[1]});
+ }}
+buildWords();
+let W=0,H=0,DPR=1,scale=1,cx=0,cy=0,clock=0,last=performance.now(),paused=false,showWords=true,toastTimer=0,offset=0,cycleAt=0,pulseAt=0,drawScale=1,drawX=0,drawY=0;
+const rain=Array.from({length:80},()=>({x:rand(),y:rand(),speed:18+rand()*35,len:5+Math.floor(rand()*16),start:Math.floor(rand()*chars.length)}));
+const sparkles=Array.from({length:60},()=>({x:rand(),y:rand(),p:rand()*TAU,r:.4+rand()*1.5}));
+function resize(){W=innerWidth;H=innerHeight;DPR=Math.min(devicePixelRatio||1,1.75);canvas.width=W*DPR;canvas.height=H*DPR;canvas.style.width=W+'px';canvas.style.height=H+'px';ctx.setTransform(DPR,0,0,DPR,0,0);
+ let top=45,bottom=H<540?93:155;scale=Math.min((W-22)/BW,Math.max(100,H-top-bottom)/BH,1.13);cx=W/2;cy=(top+H-bottom)/2}
+addEventListener('resize',resize);resize();
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+if(reduced){clock=6;paused=true}
+function setPhase(label){if($('phase').textContent!==label)$('phase').textContent=label}
+function background(t){ctx.font='10px monospace';ctx.textAlign='center';ctx.textBaseline='middle';
+ for(const col of rain){let x=col.x*W,y=(col.y*H+t*col.speed)%(H+190)-80;for(let k=0;k<col.len;k++){ctx.globalAlpha=(1-k/col.len)*.18;ctx.fillStyle=k===0?'#ff9cb4':'#b32a58';ctx.fillText(chars[(col.start+k+Math.floor(t*2))%chars.length],x,y-k*12)}}
+ for(const star of sparkles){let a=.12+.38*(.5+.5*Math.sin(t*1.7+star.p));ctx.globalAlpha=a;ctx.fillStyle='#ef8bac';ctx.fillRect(star.x*W,star.y*H,star.r,star.r)}ctx.globalAlpha=1;
+}
+function beat(t){let angle=(t*72/60)%1;return Math.exp(-Math.pow((angle-.10)/.075,2))*.038+Math.exp(-Math.pow((angle-.29)/.085,2))*.017}
+function art(t){let assembling=t<4.1;let progress=ease(clamp((t-.28)/3.35,0,1));let heartbeat=t>=4.1?beat(t-4.1):0;drawScale=scale*(1+heartbeat);drawX=cx-BW*drawScale/2;drawY=cy-BH*drawScale/2;
+ ctx.save();ctx.translate(drawX,drawY);ctx.scale(drawScale,drawScale);
+ let bloom=ctx.createRadialGradient(400,340,65,400,340,425);bloom.addColorStop(0,'rgba(215,35,94,.15)');bloom.addColorStop(.58,'rgba(154,26,71,.08)');bloom.addColorStop(1,'rgba(80,12,34,0)');ctx.globalAlpha=progress;ctx.fillStyle=bloom;ctx.fillRect(-25,-25,BW+50,BH+50);ctx.globalAlpha=1;
+ if(assembling){ctx.font='10.5px monospace';ctx.textAlign='center';ctx.textBaseline='middle';
+   for(const q of cells){let p=ease(clamp((progress-q.delay*.32)/(.74+q.delay*.26),0,1));let x=q.x+(1-p)*q.sx,y=q.y+(1-p)*q.sy;ctx.globalAlpha=.22+.78*p;ctx.fillStyle=ink[q.shade];ctx.fillText(q.glyph,x,y)}
+   ctx.globalAlpha=clamp((t-3.35)/.7,0,1);if(showWords)ctx.drawImage(words,0,0);ctx.globalAlpha=1;setPhase(t<.75?'receiving signal':'assembling heart');
+ }else{
+   ctx.shadowColor='#e33b77';ctx.shadowBlur=14+heartbeat*180;ctx.drawImage(texture,0,0);ctx.shadowBlur=0;
+   ctx.globalAlpha=.93+.07*Math.sin(t*2);if(showWords)ctx.drawImage(words,0,0);ctx.globalAlpha=1;
+   // A soft travelling scan beam illuminates the actual text glyphs.
+   const row=(t*78)%BH;ctx.save();ctx.beginPath();path.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.clip();let scan=ctx.createLinearGradient(0,row-36,0,row+36);scan.addColorStop(0,'#ff8ab900');scan.addColorStop(.5,'#ff8ab92d');scan.addColorStop(1,'#ff8ab900');ctx.fillStyle=scan;ctx.fillRect(0,row-36,BW,72);ctx.restore();
+   setPhase('signal alive');
+ }ctx.restore();
+}
+function frame(now){let dt=Math.min(.35,(now-last)/1000);last=now;if(!paused)clock+=dt;ctx.clearRect(0,0,W,H);background(clock);art(clock);
+ if(!paused&&showWords&&clock>5.2&&clock-cycleAt>10){cycleAt=clock;offset=(offset+7)%translations.length;buildWords(offset)}
+ requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+$('langCount').textContent=translations.length;$('glyphCount').textContent=glyphTotal.toLocaleString('en-US');
+canvas.addEventListener('pointerup',e=>{if(!showWords||clock<3.5)return;let x=(e.clientX-drawX)/drawScale,y=(e.clientY-drawY)/drawScale;
+ let hit=spots.find(s=>Math.abs(x-s.x)<s.w/2+9&&Math.abs(y-s.y)<s.h/2+9);if(hit){$('toast').querySelector('strong').textContent=hit.phrase;$('toast').querySelector('small').textContent=hit.lang+' · I love you';$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),3800)}});
+
+</script></body></html>
